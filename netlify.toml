@@ -1,0 +1,14 @@
+[build]
+  publish = "public"
+
+[build.environment]
+  NODE_VERSION = "24.12.0"
+
+[server]
+  size = "small"
+  scale = { max = 1 }
+
+[[redirects]]
+  from = "/dashboard"
+  to = "/?page=dashboard"
+  status = 302

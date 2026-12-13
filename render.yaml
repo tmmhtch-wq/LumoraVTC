@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: lumora-logistics-api
+    runtime: node
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/public
+    envVars:
+      - key: NODE_VERSION
+        value: "22.13.0"
+      - key: NODE_ENV
+        value: production
+      - key: BASE_URL
+        value: https://lumoralogisticsvtc.netlify.app
+      - key: DISCORD_REDIRECT_URI
+        value: https://lumoralogisticsvtc.netlify.app/auth/discord/callback
+      - key: DISCORD_APPLICATION_ID
+        value: "1581374697440805008"
+      - key: DATA_DIR
+        value: /var/data
+      - key: UPLOADS_DIR
+        value: /var/data/uploads
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: DISCORD_BOT_TOKEN
+        sync: false
+      - key: DISCORD_GUILD_ID
+        sync: false
+      - key: AUTHORIZED_ROLES
+        sync: false
+      - key: TRUCKERSMP_VTC_URL
+        value: https://truckersmp.com/vtc
+      - key: PARTNERSHIP_URL
+        value: https://discord.com/channels/
+    disk:
+      name: lumora-persistent-data
+      mountPath: /var/data
+      sizeGB: 1
