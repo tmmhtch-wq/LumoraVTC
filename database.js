@@ -112,7 +112,7 @@ const postgresStatements = [
 ];
 
 async function initializePostgresSchema(pool) {
-  for (const statement of postgresStatements) await pool.query(statement);
+  await pool.query(postgresStatements.join(";"));
 }
 
 function createDatabase({ dataDir, netlify = false, remote = false, connectionString }) {
@@ -135,7 +135,7 @@ function createDatabase({ dataDir, netlify = false, remote = false, connectionSt
           ssl: connectionString.includes("localhost") || connectionString.includes("127.0.0.1")
             ? false
             : { rejectUnauthorized: false },
-          connectionTimeoutMillis: 7000,
+          connectionTimeoutMillis: 15000,
           idleTimeoutMillis: 30000,
           max: 5,
         });
