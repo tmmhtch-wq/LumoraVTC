@@ -135,6 +135,9 @@ function createDatabase({ dataDir, netlify = false, remote = false, connectionSt
           ssl: connectionString.includes("localhost") || connectionString.includes("127.0.0.1")
             ? false
             : { rejectUnauthorized: false },
+          connectionTimeoutMillis: 7000,
+          idleTimeoutMillis: 30000,
+          max: 5,
         });
         await initializePostgresSchema(pool);
       } else {

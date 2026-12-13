@@ -48,8 +48,12 @@ const databaseReady = db.ready.then(async () => {
     await db.run("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING", [key, value]);
   }
 }).catch(error => {
-  console.error("Database initialization failed", error);
-  if (!isVercelRuntime) throw error;
+  console.error("Database initialization failed", {
+    code: error.code || null,
+    message: error.message,
+    runtime: isVercelRuntime ? "vercel" : "local",
+  });
+  throw error;
 });
 app.locals.ready = databaseReady;
 const settings = async () => ({
@@ -239,19 +243,28 @@ const upload = multer({
 
 app.get("/api/public", async (_req, res, next) => {
   try {
-    const allEvents = await db.all("SELECT * FROM events ORDER BY date ASC");
-    const gallery = await db.all("SELECT * FROM gallery ORDER BY sort_order ASC, created_at DESC");
-    const partners = await db.all("SELECT * FROM partners WHERE enabled=1 ORDER BY sort_order ASC, lower(name)");
-    const reviews = await db.all("SELECT id, username, avatar, rating, review, created_at FROM reviews WHERE status='approved' ORDER BY created_at DESC");
-  res.json({
-    settings: await settings(),
-    gallery,
-    events: allEvents,
-    partners,
-    reviews,
-    reviewStats: { count: reviews.length, average: reviews.length ? reviews.reduce((sum, item) => sum + item.rating, 0) / reviews.length : 0 },
-  });
+    await databaseReady;
+    const [allEvents, gallery, partners, reviews, siteSettings] = await Promise.all([
+      db.all("SELECT * FROM events ORDER BY date ASC"),
+      db.all("SELECT * FROM gallery ORDER BY sort_order ASC, created_at DESC"),
+      db.all("SELECT * FROM partners WHERE enabled=1 ORDER BY sort_order ASC, lower(name)"),
+      db.all("SELECT id, username, avatar, rating, review, created_at FROM reviews WHERE status='approved' ORDER BY created_at DESC"),
+      settings(),
+    ]);
+    res.json({
+      settings: siteSettings,
+      gallery,
+      events: allEvents,
+      partners,
+      reviews,
+      reviewStats: { count: reviews.length, average: reviews.length ? reviews.reduce((sum, item) => sum + item.rating, 0) / reviews.length : 0 },
+    });
   } catch (error) {
+    console.error("Public API request failed", {
+      code: error.code || null,
+      message: error.message,
+      route: "/api/public",
+    });
     next(error);
   }
 });
@@ -704,8 +717,16 @@ async function removeUpload(url) {
 }
 
 app.use((error, _req, res, _next) => {
-  console.error("Express request failed", error);
   const status = error.status || (error instanceof multer.MulterError ? 400 : 500);
+  if (status >= 500) {
+    console.error("Express request failed", {
+      code: error.code || null,
+      message: error.message,
+      status,
+      method: _req.method,
+      path: _req.path,
+    });
+  }
   res.status(status).json({ error: status === 400 ? error.message : "Something went wrong. Please try again." });
 });
 

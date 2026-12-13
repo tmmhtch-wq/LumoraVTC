@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
+require("dotenv").config({ path: path.resolve(__dirname, "..", ".env.production.local") });
 
 const root = path.resolve(__dirname, "..");
 const sourcePath = path.resolve(process.env.DATA_DIR || path.join(root, "data"), "lumora.sqlite");
