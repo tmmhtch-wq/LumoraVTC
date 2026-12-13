@@ -129,7 +129,7 @@ function createDatabase({ dataDir, netlify = false, remote = false, connectionSt
         throw error;
       }
       if (remote) {
-        const { Pool } = await import("pg");
+        const { Pool } = require("pg");
         pool = new Pool({
           connectionString,
           ssl: connectionString.includes("localhost") || connectionString.includes("127.0.0.1")
