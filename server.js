@@ -26,7 +26,9 @@ const db = createDatabase({
   dataDir,
   netlify: isNetlifyRuntime,
   remote: isVercelRuntime,
-  connectionString: isVercelRuntime ? process.env.NETLIFY_DATABASE_URL : undefined,
+  connectionString: isVercelRuntime
+    ? (process.env.POSTGRES_URL || process.env.POSTGRES_PRISMA_URL || process.env.DATABASE_URL || process.env.NETLIFY_DATABASE_URL)
+    : (isNetlifyRuntime ? process.env.NETLIFY_DATABASE_URL : undefined),
 });
 
 const defaults = {
@@ -155,21 +157,48 @@ app.use(async (req, res, next) => {
 });
 let uploadStorePromise;
 const getUploadStore = () => {
-  if (!uploadStorePromise) uploadStorePromise = import("@netlify/blobs").then(({ getStore }) => {
+  if (!uploadStorePromise) uploadStorePromise = (async () => {
     if (isVercelRuntime) {
-      const missing = ["NETLIFY_SITE_ID", "NETLIFY_AUTH_TOKEN"].filter(name => !process.env[name]);
-      if (missing.length) {
-        const error = new Error(`Missing required Vercel Blob configuration: ${missing.join(", ")}.`);
+      if (!process.env.BLOB_READ_WRITE_TOKEN) {
+        const error = new Error("Missing required Vercel Blob configuration: BLOB_READ_WRITE_TOKEN.");
         error.status = 503;
         throw error;
       }
-      return getStore("lumora-uploads", {
-        siteID: process.env.NETLIFY_SITE_ID,
-        token: process.env.NETLIFY_AUTH_TOKEN,
-      });
+      const blob = await import("@vercel/blob");
+      return {
+        async set(filename, buffer, options) {
+          const pathname = `lumora-uploads/${filename}`;
+          const blobEntry = await blob.put(pathname, buffer, {
+            access: "public",
+            contentType: options?.metadata?.contentType,
+            addRandomSuffix: false,
+            allowOverwrite: true,
+          });
+          return blobEntry;
+        },
+        async getWithMetadata(filename) {
+          const pathname = `lumora-uploads/${filename}`;
+          const result = await blob.list({ prefix: pathname, limit: 1 });
+          const entry = result.blobs.find(item => item.pathname === pathname);
+          if (!entry) return null;
+          const response = await fetch(entry.url, { signal: AbortSignal.timeout(7000) });
+          if (!response.ok) return null;
+          return {
+            data: await response.arrayBuffer(),
+            metadata: { contentType: entry.contentType || response.headers.get("content-type") || undefined },
+          };
+        },
+        async delete(filename) {
+          const pathname = `lumora-uploads/${filename}`;
+          const result = await blob.list({ prefix: pathname, limit: 10 });
+          const matching = result.blobs.filter(item => item.pathname === pathname).map(item => item.url);
+          if (matching.length) await blob.del(matching);
+        },
+      };
     }
+    const { getStore } = await import("@netlify/blobs");
     return getStore("lumora-uploads");
-  });
+  })();
   return uploadStorePromise;
 };
 app.get("/uploads/:filename", async (req, res, next) => {

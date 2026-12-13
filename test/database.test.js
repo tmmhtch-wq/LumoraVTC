@@ -45,6 +45,6 @@ test("remote database mode reports a missing connection string without opening l
   });
   const db = createDatabase({ dataDir, remote: true });
 
-  await assert.rejects(db.ready, /Missing required environment variable NETLIFY_DATABASE_URL for Vercel/);
+  await assert.rejects(db.ready, /Missing required PostgreSQL environment variable/);
   assert.deepEqual(fs.readdirSync(dataDir), []);
 });

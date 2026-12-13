@@ -19,6 +19,17 @@ OAuth uses the `identify` scope; server membership and roles are retrieved with 
 
 If sign-in returns an OAuth error, check the server log for the failure stage; it records response status and safe error codes only, never OAuth codes, tokens, or secrets. In the Discord Developer Portal, the OAuth2 redirect URL must exactly match `DISCORD_REDIRECT_URI`. Use the same hostname throughout the flow (for example, do not start at `127.0.0.1` and return to `localhost`). Confirm `DISCORD_CLIENT_SECRET` belongs to the configured client ID, use a `SESSION_SECRET` of at least 32 characters, and map each authorised role name to its own role ID.
 
+## Vercel deployment
+
+1. Import the GitHub repository into Vercel and keep `main` as the production branch.
+2. Use Node.js 24 and the existing `npm ci` install process. No custom build command or output directory is required.
+3. Add a Vercel Postgres/Neon PostgreSQL integration and a Vercel Blob store. Set `POSTGRES_URL` or `DATABASE_URL` and `BLOB_READ_WRITE_TOKEN` in the project environment.
+4. Set `NODE_ENV=production`, `BASE_URL=https://lumora-vtc.vercel.app`, `DISCORD_REDIRECT_URI=https://lumora-vtc.vercel.app/auth/discord/callback`, `SESSION_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `AUTHORIZED_ROLES`, `TRUCKERSMP_VTC_URL`, and `PARTNERSHIP_URL`.
+5. Register `https://lumora-vtc.vercel.app/auth/discord/callback` exactly in the Discord Developer Portal OAuth2 redirect list.
+6. Run `npm run migrate:vercel` locally once with `POSTGRES_URL`/`DATABASE_URL` and `BLOB_READ_WRITE_TOKEN` to copy the existing SQLite records and uploads into the production database and Blob store.
+
+The project keeps the complete Express application behind `api/index.js`. `vercel.json` rewrites API, authentication, upload, dashboard, and page-refresh routes to that serverless function. Static assets and the existing public HTML/CSS/JavaScript remain unchanged.
+
 OAuth access tokens are used only during the callback and are never saved in the browser or database. The bot token and OAuth client secret must only exist in the server environment and must never be added to client-side code.
 
 The navigation and footer radio buttons always open `https://rtradio.netlify.app/` in a new tab.
